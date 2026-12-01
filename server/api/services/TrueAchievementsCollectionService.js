@@ -293,7 +293,17 @@ async function fetchGamerPageGames(username, pagePath, debugLabel) {
     browser = await puppeteerExtra.launch({
       executablePath,
       headless: true,
-      args: ['--no-sandbox', '--disable-setuid-sandbox'],
+      args: [
+        '--no-sandbox',
+        '--disable-setuid-sandbox',
+        // Lean flags for running inside Docker: crashpad (the crash reporter)
+        // was failing to spawn when the container ran low on processes.
+        '--disable-crash-reporter',
+        '--disable-breakpad',
+        '--disable-dev-shm-usage',
+        '--disable-gpu',
+        '--no-zygote',
+      ],
     });
 
     const page = await browser.newPage();
