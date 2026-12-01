@@ -45,6 +45,7 @@ const argValue = (name) => {
 };
 const USER_FILTER = argValue('user');
 const CREATOR_FILTER = argValue('creator');
+const RETRY_LOG = argValue('retry-failed');
 const NEW_GAME_LIMIT = argValue('limit') ? parseInt(argValue('limit'), 10) : Infinity;
 
 const POSITION_GAP = 65536;
@@ -249,7 +250,9 @@ async function run() {
       games.set(key, { name, platform: platform || null, entries: [] });
     }
     const game = games.get(key);
-    if (!game.platform && platform) {
+    // If someone has the 360 version and someone has the One version, prefer
+    // the newer board (the earlier-agreed default for ambiguous games).
+    if (platform && (!game.platform || (game.platform === '360' && platform === 'oneOrSeries'))) {
       game.platform = platform;
     }
     const prior = game.entries.find((e) => e.user.id === user.id);
@@ -296,12 +299,32 @@ async function run() {
 
   // ---- 2. Decide + (optionally) apply ----------------------------------------
   const cache = REFRESH ? {} : loadCache();
+
+  // --retry-failed=/tmp/sync.log: an earlier run saved "single-player" for games
+  // whose checks actually errored. Forget those so they get checked again.
+  if (RETRY_LOG) {
+    let forgotten = 0;
+    const logText = fs.readFileSync(RETRY_LOG, 'utf8');
+    const re = /check (?:failed|errored) for "([^"]+)"/g;
+    let m = re.exec(logText);
+    while (m) {
+      const k = normalizeKey(m[1]);
+      if (cache[k] && !cache[k].isMultiplayer) {
+        delete cache[k];
+        forgotten += 1;
+      }
+      m = re.exec(logText);
+    }
+    saveCache(cache);
+    console.log(`Forgot ${forgotten} cached "no" verdict(s) from games whose checks errored in ${RETRY_LOG}.\n`);
+  }
   const stats = {
     created: 0,
     membershipsAdded: 0,
     statusUpgraded: 0,
     unchanged: 0,
     skippedSinglePlayer: 0,
+    unverified: [],
     skippedArchived: [],
   };
   const nextPosition = {}; // listId -> next position
@@ -337,6 +360,22 @@ async function run() {
         if (result.coOptimus.isMultiplayer) sources.push('Co-Optimus');
         if (result.trueAchievements.isMultiplayer) sources.push('TA flags');
         verdict = { isMultiplayer: result.isMultiplayer, sources, at: Date.now() };
+
+        // If any source ERRORED (rate limit, browser failed to start, ...) and
+        // nothing positively confirmed multiplayer, the "no" is not trustworthy:
+        // don't save it, so the next run tries this game again.
+        const errored = [result.igdb, result.coOptimus, result.trueAchievements].some(
+          (r) => r.checked === false,
+        );
+        if (errored && !result.isMultiplayer) {
+          stats.unverified.push(game.name);
+          console.log(`UNVERIFIED "${game.name}" -- a check errored, will retry on the next run`);
+          // eslint-disable-next-line no-await-in-loop
+          await sleep(3000);
+          // eslint-disable-next-line no-continue
+          continue;
+        }
+
         cache[key] = verdict;
         saveCache(cache);
         // eslint-disable-next-line no-await-in-loop
@@ -475,6 +514,7 @@ async function run() {
   console.log(`${APPLY ? 'Statuses upgraded' : 'Statuses that WOULD be upgraded'} (want -> have): ${stats.statusUpgraded}`);
   console.log(`Already correct (no change): ${stats.unchanged}`);
   console.log(`Skipped as single-player/unconfirmed: ${stats.skippedSinglePlayer}`);
+  console.log(`Could NOT be checked (errors -- run again to retry): ${stats.unverified.length}`);
   if (stats.skippedArchived.length > 0) {
     console.log(`In Archive/Trash (left alone, ${stats.skippedArchived.length}):`);
     stats.skippedArchived.forEach((s) => console.log(`  - ${s}`));
