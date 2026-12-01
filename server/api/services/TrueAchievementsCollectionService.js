@@ -457,8 +457,49 @@ module.exports = {
     return fetchGamerPageGames(username, 'games', 'owned');
   },
 
+  // The wishlist is paged (25 games per page, "?page=N"). Walk the pages until
+  // one adds nothing new, with a safety cap.
   async fetchWishlistGames(username) {
-    return fetchGamerPageGames(username, 'wishlist', 'wishlist');
+    const MAX_PAGES = 30;
+    const all = [];
+    const seen = new Set();
+
+    for (let pageNumber = 1; pageNumber <= MAX_PAGES; pageNumber += 1) {
+      const pagePath = pageNumber === 1 ? 'wishlist' : `wishlist?page=${pageNumber}`;
+      // eslint-disable-next-line no-await-in-loop
+      const games = await fetchGamerPageGames(username, pagePath, 'wishlist');
+
+      const fresh = games.filter((g) => {
+        const key = g.slug || g.name;
+        if (seen.has(key)) {
+          return false;
+        }
+        seen.add(key);
+        return true;
+      });
+
+      console.log(
+        `[TrueAchievements:wishlist] Page ${pageNumber} for "${username}": ${games.length} game(s), ${fresh.length} new.`,
+      );
+
+      if (fresh.length === 0) {
+        break;
+      }
+
+      all.push(...fresh);
+
+      // A page with fewer than a full page of games is the last one.
+      if (games.length < 25) {
+        break;
+      }
+
+      // eslint-disable-next-line no-await-in-loop
+      await new Promise((resolve) => {
+        setTimeout(resolve, 2000);
+      });
+    }
+
+    return all;
   },
 
   // Exposed for the scan script / future tuning.
