@@ -168,19 +168,29 @@ module.exports = {
   // POSITIVELY confirms co-op/versus/multiplayer support -- a game none of
   // them could check comes back false rather than defaulting to "pass",
   // since the whole point is to keep single-player games off this board.
-  // The TrueAchievements flags check launches its own Chromium instance
-  // (via IgdbService's fetchTrueAchievementsFlags), same as the IGDB and
-  // Co-Optimus checks each do their own network calls -- all three run in
-  // parallel rather than one after another.
+  // The sources run one at a time, cheapest first (see below).
   async verifyMultiplayer(gameName) {
-    const [igdb, coOptimus, trueAchievements] = await Promise.all([
-      checkIgdb(gameName),
-      checkCoOptimus(gameName),
-      checkTrueAchievementsFlags(gameName),
-    ]);
+    // One source at a time, cheapest first, stopping as soon as one confirms.
+    // Running all three at once launched up to three Chromium browsers per
+    // game and spiked the container past its process limit. IGDB is a plain
+    // API call (no browser); Co-Optimus only opens a browser if its plain
+    // request is blocked; TrueAchievements always needs one, so it goes last.
+    const notNeeded = { checked: true, isMultiplayer: false, reason: 'not needed (already confirmed)' };
+
+    const igdb = await checkIgdb(gameName);
+    if (igdb.isMultiplayer) {
+      return { isMultiplayer: true, igdb, coOptimus: notNeeded, trueAchievements: notNeeded };
+    }
+
+    const coOptimus = await checkCoOptimus(gameName);
+    if (coOptimus.isMultiplayer) {
+      return { isMultiplayer: true, igdb, coOptimus, trueAchievements: notNeeded };
+    }
+
+    const trueAchievements = await checkTrueAchievementsFlags(gameName);
 
     return {
-      isMultiplayer: Boolean(igdb.isMultiplayer || coOptimus.isMultiplayer || trueAchievements.isMultiplayer),
+      isMultiplayer: Boolean(trueAchievements.isMultiplayer),
       igdb,
       coOptimus,
       trueAchievements,
