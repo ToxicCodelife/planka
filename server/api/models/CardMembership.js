@@ -37,7 +37,7 @@
  *           example: "1357158568008091266"
  *         status:
  *           type: string
- *           enum: [want, have, done]
+ *           enum: [want, owned, played, done]
  *           nullable: true
  *           description: This member's personal status for the card's game
  *           example: want
@@ -58,7 +58,8 @@
 module.exports = {
   Statuses: {
     WANT: 'want',
-    HAVE: 'have',
+    OWNED: 'owned',
+    PLAYED: 'played',
     DONE: 'done',
   },
 
@@ -69,7 +70,7 @@ module.exports = {
 
     status: {
       type: 'string',
-      isIn: ['want', 'have', 'done'],
+      isIn: ['want', 'owned', 'played', 'done'],
       allowNull: true,
       columnName: 'status',
     },
