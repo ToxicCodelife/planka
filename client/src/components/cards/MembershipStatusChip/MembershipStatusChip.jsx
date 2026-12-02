@@ -12,11 +12,12 @@ import selectors from '../../../selectors';
 import entryActions from '../../../entry-actions';
 import { UserRoles } from '../../../constants/Enums';
 
-const STATUS_CYCLE = ['want', 'have', 'done'];
+const STATUS_CYCLE = ['want', 'owned', 'played', 'done'];
 
 const COLOR_BY_STATUS = {
   want: 'red',
-  have: 'yellow',
+  owned: 'teal',
+  played: 'yellow',
   done: 'green',
 };
 
@@ -68,7 +69,7 @@ const MembershipStatusChip = React.memo(({ id, userId, status }) => {
 MembershipStatusChip.propTypes = {
   id: PropTypes.string.isRequired,
   userId: PropTypes.string.isRequired,
-  status: PropTypes.oneOf(['want', 'have', 'done']),
+  status: PropTypes.oneOf(['want', 'owned', 'played', 'done']),
 };
 
 MembershipStatusChip.defaultProps = {
