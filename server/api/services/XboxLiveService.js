@@ -227,6 +227,11 @@ module.exports = {
         type: t.type,
         mediaItemType: t.mediaItemType,
       }));
+    const achSample = titles
+      .filter((t) => t.achievement)
+      .slice(0, 3)
+      .map((t) => ({ name: t.name, achievement: t.achievement }));
+    console.log(`[XboxLive] "${gamertag}" achievement sample: ${JSON.stringify(achSample)}`);
     console.log(`[XboxLive] "${gamertag}" probe (backward-compat vs cross-gen): ${JSON.stringify(probe)}`);
 
     return titles
