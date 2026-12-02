@@ -16,12 +16,14 @@
 //   --user=<part of name>   only sync users whose name contains this
 //   --limit=<n>             only handle the first n NEW games (good for a first real run)
 //   --refresh               ignore cached multiplayer verdicts
-//   --creator=<part of name> user shown as the card creator (default: first admin)
+//   --creator=<name>        user that changes are attributed to (default: a user named
+//                           "Auto" if one exists, otherwise the first admin)
+//   --no-done               don't mark games with 100% achievements as done
 //
 // Rules:
 //   * Board: a game listing Xbox 360 goes to the Xbox 360 board; otherwise the
 //     Xbox One board. Wishlist games (platform unknown) go to the Xbox One board.
-//   * Existing member status is never downgraded. "want" or "owned" is upgraded to "played"
+//   * Existing member status is never downgraded (and "done" is never changed). "want" or "owned" is upgraded to "played"
 //     when the Xbox API shows they've played it. "done" is never touched.
 //   * Cards that are in the Archive/Trash are NOT touched or recreated -- they
 //     are listed so you can decide.
@@ -45,6 +47,7 @@ const argValue = (name) => {
 };
 const USER_FILTER = argValue('user');
 const CREATOR_FILTER = argValue('creator');
+const MARK_DONE = !ARGS.includes('--no-done');
 const RETRY_LOG = argValue('retry-failed');
 const NEW_GAME_LIMIT = argValue('limit') ? parseInt(argValue('limit'), 10) : Infinity;
 
@@ -216,17 +219,27 @@ async function run() {
 
   const existing = await buildExistingIndex(targets);
 
-  let creator = null;
-  const admins = await User.find({ role: 'admin' });
-  if (CREATOR_FILTER) {
-    creator = (await User.find({})).find((u) =>
-      String(u.name).toLowerCase().includes(CREATOR_FILTER.toLowerCase()),
+  // Everything the sync does is attributed to this user: a dedicated account
+  // named "Auto" if one exists (or the name given with --creator=), otherwise
+  // the first admin. Exact name match first, so "Auto" never grabs "Autobot".
+  const allUsers = await User.find({});
+  const wantedName = (CREATOR_FILTER || 'Auto').toLowerCase();
+  let creator =
+    allUsers.find((u) => String(u.name).trim().toLowerCase() === wantedName) ||
+    (CREATOR_FILTER
+      ? allUsers.find((u) => String(u.name).toLowerCase().includes(wantedName))
+      : null);
+  if (!creator) {
+    const admins = allUsers.filter((u) => u.role === 'admin');
+    creator = admins[0];
+    console.log(
+      `No user named "${CREATOR_FILTER || 'Auto'}" found -- changes will be attributed to ${creator ? creator.name : 'nobody'}.`,
     );
   }
-  creator = creator || admins[0];
   if (!creator) {
     throw new Error('No creator user found (need an admin, or pass --creator=<name>).');
   }
+  console.log(`Changes will be attributed to: ${creator.name}\n`);
 
   let users = await User.find({ trueAchievementsUsername: { '!=': null } });
   if (USER_FILTER) {
@@ -257,8 +270,9 @@ async function run() {
     }
     const prior = game.entries.find((e) => e.user.id === user.id);
     if (prior) {
-      if (status === 'played') {
-        prior.status = 'played';
+      const rank = { want: 0, owned: 1, played: 2, done: 3 };
+      if ((rank[status] || 0) > (rank[prior.status] || 0)) {
+        prior.status = status;
       }
     } else {
       game.entries.push({ user, status });
@@ -272,7 +286,10 @@ async function run() {
     try {
       // eslint-disable-next-line no-await-in-loop
       const played = await XboxLiveService.fetchPlayedGames(user.trueAchievementsUsername);
-      played.forEach((g) => addEntry(g.name, g.platformGuess, user, 'played'));
+      played.forEach((g) => {
+        const isComplete = MARK_DONE && Number(g.progress) >= 100;
+        addEntry(g.name, g.platformGuess, user, isComplete ? 'done' : 'played');
+      });
       console.log(`    played: ${played.length} played game(s) from Xbox`);
     } catch (e) {
       console.warn(`    Xbox fetch failed: ${e.message}`);
@@ -488,17 +505,17 @@ async function run() {
         }
         stats.membershipsAdded += 1;
       } else if (
-        ['want', 'owned', 'have'].includes(membership.status) &&
-        entry.status === 'played'
+        (['want', 'owned', 'have'].includes(membership.status) && entry.status === 'played') ||
+        (['want', 'owned', 'have', 'played'].includes(membership.status) && entry.status === 'done')
       ) {
         console.log(
-          `UPG  ${entry.user.name} on "${host.card.name}": ${membership.status} -> played`,
+          `UPG  ${entry.user.name} on "${host.card.name}": ${membership.status} -> ${entry.status}`,
         );
         if (APPLY) {
           // eslint-disable-next-line no-await-in-loop
           await sails.helpers.cardMemberships.updateOne.with({
             record: membership,
-            values: { status: 'played' },
+            values: { status: entry.status },
             project: host.project,
             board: host.board,
             list: host.list,
@@ -516,7 +533,7 @@ async function run() {
   console.log('\n================ SUMMARY ================');
   console.log(`${APPLY ? 'Cards created' : 'Cards that WOULD be created'}: ${stats.created}`);
   console.log(`${APPLY ? 'Members added' : 'Members that WOULD be added'}: ${stats.membershipsAdded}`);
-  console.log(`${APPLY ? 'Statuses upgraded' : 'Statuses that WOULD be upgraded'} (want/owned -> played): ${stats.statusUpgraded}`);
+  console.log(`${APPLY ? 'Statuses upgraded' : 'Statuses that WOULD be upgraded'} (-> played / done): ${stats.statusUpgraded}`);
   console.log(`Already correct (no change): ${stats.unchanged}`);
   console.log(`Skipped as single-player/unconfirmed: ${stats.skippedSinglePlayer}`);
   console.log(`Could NOT be checked (errors -- run again to retry): ${stats.unverified.length}`);
