@@ -83,26 +83,7 @@ const sleep = (ms) =>
     setTimeout(resolve, ms);
   });
 
-// "Dead Space(TM) 3 for XBOX One" -> "Dead Space 3"
-function cleanName(name) {
-  return String(name)
-    .replace(/[™®©]/g, '')
-    .replace(/\s*[-–(]?\s*\bfor\s+xbox\s*(one|360|series\s*x\|?s?)?\)?\s*$/i, '')
-    .replace(/\s*\((xbox\s*(one|360|series[^)]*)|digital|windows)\)\s*$/i, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-// Looser key used only to decide "is this the same game as an existing card".
-function normalizeKey(name) {
-  return cleanName(name)
-    .toLowerCase()
-    .replace(/&/g, ' and ')
-    .replace(/[:\-–—_.,!?'’"]/g, ' ')
-    .replace(/\b(the|a|an)\b/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
+const { cleanName, normalizeKey } = require('../api/services/GameTitleService');
 
 function loadCache() {
   try {
@@ -128,6 +109,40 @@ function cacheIsFresh(entry) {
     return true;
   }
   return Date.now() - entry.at < NEGATIVE_CACHE_DAYS * 24 * 3600 * 1000;
+}
+
+// Mirrors what Planka does when the last member marks a card done by hand:
+// if EVERY member of the card is done, move it to the board's Archive.
+// `planned` = { userId: status } for changes made (or, in a dry run, that
+// WOULD be made) during this run, overlaid on what's stored.
+async function archiveIfAllDone(host, planned, apply, creatorUser, stats) {
+  const archiveList = await List.qm.getOneArchiveByBoardId(host.board.id);
+  if (!archiveList || !host.list || host.list.type === List.Types.ARCHIVE) {
+    return;
+  }
+
+  const stored = await CardMembership.qm.getByCardId(host.card.id);
+  const finalStatus = new Map(stored.map((m) => [m.userId, m.status]));
+  Object.entries(planned).forEach(([userId, status]) => finalStatus.set(userId, status));
+
+  const statuses = [...finalStatus.values()];
+  if (statuses.length === 0 || !statuses.every((st) => st === 'done')) {
+    return;
+  }
+
+  console.log(`ARCH "${host.card.name}" (${host.board.name}): every member is done -> Archive`);
+  stats.archived += 1;
+
+  if (apply) {
+    await sails.helpers.cards.updateOne.with({
+      project: host.project,
+      board: host.board,
+      list: host.list,
+      record: host.card,
+      values: { list: archiveList },
+      actorUser: creatorUser,
+    });
+  }
 }
 
 async function findBoardsAndLists() {
@@ -341,10 +356,22 @@ async function run() {
     statusUpgraded: 0,
     unchanged: 0,
     skippedSinglePlayer: 0,
+    archived: 0,
+    restored: 0,
     unverified: [],
     skippedArchived: [],
   };
   const nextPosition = {}; // listId -> next position
+  const takeNextPosition = async (listId) => {
+    if (nextPosition[listId] === undefined) {
+      const cardsInList = await Card.find({ listId });
+      const maxPos = cardsInList.reduce((m, c) => Math.max(m, c.position || 0), 0);
+      nextPosition[listId] = maxPos + POSITION_GAP;
+    }
+    const position = nextPosition[listId];
+    nextPosition[listId] += POSITION_GAP;
+    return position;
+  };
   let newGameCount = 0;
 
   // eslint-disable-next-line no-restricted-syntax
@@ -355,10 +382,61 @@ async function run() {
     // eslint-disable-next-line no-nested-ternary
     let host = visible;
 
-    if (!host && matches.length > 0) {
+    // A card sitting in the ARCHIVE: if someone new has the game (not yet a
+    // member), pull it back out and add them, leaving everyone else's status
+    // exactly as it was. Cards in the Trash are never touched.
+    const archivedMatch = !host
+      ? matches.find((m) => m.list && m.list.type === List.Types.ARCHIVE)
+      : null;
+
+    if (!host && matches.length > 0 && !archivedMatch) {
       stats.skippedArchived.push(`${game.name} (${matches[0].list ? matches[0].list.type : 'no list'} on "${matches[0].board.name}")`);
       // eslint-disable-next-line no-continue
       continue;
+    }
+
+    if (archivedMatch) {
+      // eslint-disable-next-line no-await-in-loop
+      const storedMemberships = await CardMembership.qm.getByCardId(archivedMatch.card.id);
+      const storedIds = new Set(storedMemberships.map((m) => m.userId));
+      const newEntries = game.entries.filter((e) => !storedIds.has(e.user.id));
+
+      if (newEntries.length === 0) {
+        // Nobody new -- leave it archived.
+        // eslint-disable-next-line no-continue
+        continue;
+      }
+
+      const needsRestore = newEntries.some((e) => e.status !== 'done');
+      const boardKey = archivedMatch.board.id === targets['360'].board.id ? '360' : 'oneOrSeries';
+      const target = targets[boardKey];
+      const who = newEntries.map((e) => `${e.user.name}:${e.status}`).join(', ');
+
+      if (!needsRestore) {
+        // Newcomers are all done too, so it can stay archived -- just add them.
+        host = archivedMatch;
+      } else {
+        console.log(
+          `RESTORE "${archivedMatch.card.name}" from Archive -> ${target.board.name} / ${target.list.name}  (new member(s): ${who})`,
+        );
+        stats.restored += 1;
+
+        let restoredCard = archivedMatch.card;
+        if (APPLY) {
+          // eslint-disable-next-line no-await-in-loop
+          const position = await takeNextPosition(target.list.id);
+          // eslint-disable-next-line no-await-in-loop
+          restoredCard = await sails.helpers.cards.updateOne.with({
+            project: target.project,
+            board: target.board,
+            list: archivedMatch.list,
+            record: archivedMatch.card,
+            values: { list: target.list, position },
+            actorUser: creator,
+          });
+        }
+        host = { card: restoredCard, board: target.board, list: target.list, project: target.project };
+      }
     }
 
     if (!host) {
@@ -432,14 +510,8 @@ async function run() {
       );
 
       if (APPLY) {
-        if (nextPosition[target.list.id] === undefined) {
-          // eslint-disable-next-line no-await-in-loop
-          const cardsInList = await Card.find({ listId: target.list.id });
-          const maxPos = cardsInList.reduce((m, c) => Math.max(m, c.position || 0), 0);
-          nextPosition[target.list.id] = maxPos + POSITION_GAP;
-        }
-        const position = nextPosition[target.list.id];
-        nextPosition[target.list.id] += POSITION_GAP;
+        // eslint-disable-next-line no-await-in-loop
+        const position = await takeNextPosition(target.list.id);
 
         // eslint-disable-next-line no-await-in-loop
         const card = await sails.helpers.cards.createOne.with({
@@ -467,12 +539,17 @@ async function run() {
       } else {
         stats.created += 1; // counted as "would create"
         stats.membershipsAdded += game.entries.length;
+        if (game.entries.length > 0 && game.entries.every((e) => e.status === 'done')) {
+          console.log(`ARCH "${game.name}" (${target.board.name}): every member is done -> Archive`);
+          stats.archived += 1;
+        }
         // eslint-disable-next-line no-continue
         continue;
       }
     }
 
     // ---- members for this card ----
+    const planned = {};
     // eslint-disable-next-line no-restricted-syntax
     for (const entry of game.entries) {
       // eslint-disable-next-line no-await-in-loop
@@ -504,6 +581,7 @@ async function run() {
           }
         }
         stats.membershipsAdded += 1;
+        planned[entry.user.id] = entry.status;
       } else if (
         (['want', 'owned', 'have'].includes(membership.status) && entry.status === 'played') ||
         (['want', 'owned', 'have', 'played'].includes(membership.status) && entry.status === 'done')
@@ -523,9 +601,17 @@ async function run() {
           });
         }
         stats.statusUpgraded += 1;
+        planned[entry.user.id] = entry.status;
       } else {
         stats.unchanged += 1;
       }
+    }
+
+    // Only cards this run actually changed are considered for archiving, so
+    // cards you've deliberately left on the board are never swept up.
+    if (Object.keys(planned).length > 0) {
+      // eslint-disable-next-line no-await-in-loop
+      await archiveIfAllDone(host, planned, APPLY, creator, stats);
     }
   }
 
@@ -534,6 +620,8 @@ async function run() {
   console.log(`${APPLY ? 'Cards created' : 'Cards that WOULD be created'}: ${stats.created}`);
   console.log(`${APPLY ? 'Members added' : 'Members that WOULD be added'}: ${stats.membershipsAdded}`);
   console.log(`${APPLY ? 'Statuses upgraded' : 'Statuses that WOULD be upgraded'} (-> played / done): ${stats.statusUpgraded}`);
+  console.log(`${APPLY ? 'Cards moved to Archive' : 'Cards that WOULD be moved to Archive'} (everyone done): ${stats.archived}`);
+  console.log(`${APPLY ? 'Cards restored from Archive' : 'Cards that WOULD be restored from Archive'}: ${stats.restored}`);
   console.log(`Already correct (no change): ${stats.unchanged}`);
   console.log(`Skipped as single-player/unconfirmed: ${stats.skippedSinglePlayer}`);
   console.log(`Could NOT be checked (errors -- run again to retry): ${stats.unverified.length}`);
