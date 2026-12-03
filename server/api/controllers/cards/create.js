@@ -104,6 +104,7 @@
  */
 const { isDueDate, isStopwatch } = require('../../../utils/validators');
 const { idInput } = require('../../../utils/inputs');
+const GameTitleService = require('../../services/GameTitleService');
 
 const Errors = {
   NOT_ENOUGH_RIGHTS: {
@@ -207,7 +208,13 @@ module.exports = {
     const archiveList = await List.qm.getOneArchiveByBoardId(board.id);
 
     if (archiveList) {
-      const archivedCard = await Card.qm.getOneByListIdAndName(archiveList.id, inputs.name);
+      // Match by normalized title, not exact text, so "Remnant II", "remnant ii"
+      // and "Remnant 2" all find the same archived card.
+      const wantedKey = GameTitleService.normalizeKey(inputs.name);
+      const archivedCards = await Card.qm.getByListId(archiveList.id);
+      const archivedCard = archivedCards.find(
+        (candidate) => GameTitleService.normalizeKey(candidate.name) === wantedKey,
+      );
 
       if (archivedCard) {
         const restoredCard = await sails.helpers.cards.updateOne
