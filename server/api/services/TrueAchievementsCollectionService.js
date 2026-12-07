@@ -85,7 +85,11 @@ function guessRowPlatform($, anchorEl) {
 
 // TA renders some game links as relative ("/game/...") and others -- notably
 // the wishlist rows -- as absolute ("https://www.trueachievements.com/game/...").
-const GAME_LINK_SELECTOR = 'a[href^="/game/"], a[href*="trueachievements.com/game/"]';
+// Only links inside a wishlist ROW ("wl-head" is the title block of each row).
+// The same page also has sidebar lists of unrelated games (class "coveritem"),
+// which were being read as if they were on the person's wishlist.
+const GAME_LINK_SELECTOR =
+  '.wl-head a[href^="/game/"], .wl-head a[href*="trueachievements.com/game/"]';
 
 // Shared by both the axios path and the Puppeteer path -- parses whatever
 // HTML it's handed and pulls out { name, slug, platformGuess } for every
