@@ -582,6 +582,25 @@ async function run() {
         }
         stats.membershipsAdded += 1;
         planned[entry.user.id] = entry.status;
+      } else if (!membership.status) {
+        // Member is on the card but has no status at all (e.g. added before
+        // statuses existed): fill it in from what the scan knows.
+        console.log(
+          `SET  ${entry.user.name} on "${host.card.name}": (no status) -> ${entry.status}`,
+        );
+        if (APPLY) {
+          // eslint-disable-next-line no-await-in-loop
+          await sails.helpers.cardMemberships.updateOne.with({
+            record: membership,
+            values: { status: entry.status },
+            project: host.project,
+            board: host.board,
+            list: host.list,
+            actorUser: creator,
+          });
+        }
+        stats.statusUpgraded += 1;
+        planned[entry.user.id] = entry.status;
       } else if (
         (['want', 'owned', 'have'].includes(membership.status) && entry.status === 'played') ||
         (['want', 'owned', 'have', 'played'].includes(membership.status) && entry.status === 'done')
