@@ -56,6 +56,42 @@ const isStopwatch = (value) => {
   return true;
 };
 
+const PLAYER_COUNT_CATEGORIES = ['story', 'comp', 'other'];
+
+const isPlayerCounts = (value) => {
+  if (!_.isPlainObject(value)) {
+    return false;
+  }
+
+  return Object.keys(value).every((key) => {
+    if (!PLAYER_COUNT_CATEGORIES.includes(key)) {
+      return false;
+    }
+
+    const entry = value[key];
+
+    if (_.isNull(entry)) {
+      return true;
+    }
+
+    if (!_.isPlainObject(entry)) {
+      return false;
+    }
+
+    const isCount = (n) => _.isNull(n) || _.isUndefined(n) || (Number.isInteger(n) && n >= 1 && n <= 999);
+
+    if (!isCount(entry.min) || !isCount(entry.max)) {
+      return false;
+    }
+
+    if (Number.isInteger(entry.min) && Number.isInteger(entry.max) && entry.min > entry.max) {
+      return false;
+    }
+
+    return Object.keys(entry).every((k) => ['min', 'max', 'manual'].includes(k));
+  });
+};
+
 module.exports = {
   MAX_STRING_ID,
 
@@ -73,4 +109,5 @@ module.exports = {
   isEmailOrUsername,
   isDueDate,
   isStopwatch,
+  isPlayerCounts,
 };
