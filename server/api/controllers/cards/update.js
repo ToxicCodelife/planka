@@ -117,7 +117,7 @@
  *         $ref: '#/components/responses/UnprocessableEntity'
  */
 
-const { isDueDate, isStopwatch } = require('../../../utils/validators');
+const { isDueDate, isStopwatch, isPlayerCounts } = require('../../../utils/validators');
 const { idInput } = require('../../../utils/inputs');
 
 const Errors = {
@@ -192,6 +192,11 @@ module.exports = {
       type: 'json',
       custom: isStopwatch,
     },
+    playerCounts: {
+      type: 'json',
+      custom: isPlayerCounts,
+      allowNull: true,
+    },
     isSubscribed: {
       type: 'boolean',
     },
@@ -256,6 +261,7 @@ module.exports = {
         'dueDate',
         'isDueCompleted',
         'stopwatch',
+        'playerCounts',
       );
     }
 
@@ -316,6 +322,7 @@ module.exports = {
       'dueDate',
       'isDueCompleted',
       'stopwatch',
+      'playerCounts',
       'isSubscribed',
     ]);
 
