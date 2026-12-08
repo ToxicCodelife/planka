@@ -102,7 +102,7 @@
  *       422:
  *         $ref: '#/components/responses/UnprocessableEntity'
  */
-const { isDueDate, isStopwatch } = require('../../../utils/validators');
+const { isDueDate, isStopwatch, isPlayerCounts } = require('../../../utils/validators');
 const { idInput } = require('../../../utils/inputs');
 const GameTitleService = require('../../services/GameTitleService');
 
@@ -157,6 +157,11 @@ module.exports = {
       type: 'json',
       custom: isStopwatch,
     },
+    playerCounts: {
+      type: 'json',
+      custom: isPlayerCounts,
+      allowNull: true,
+    },
   },
 
   exits: {
@@ -199,6 +204,7 @@ module.exports = {
       'dueDate',
       'isDueCompleted',
       'stopwatch',
+      'playerCounts',
     ]);
 
     // 0. Check whether this exact game already exists as an archived card on
