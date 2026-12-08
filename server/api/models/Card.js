@@ -183,6 +183,13 @@ module.exports = {
     stopwatch: {
       type: 'json',
     },
+    // Player counts per play style, e.g.
+    // { story: { min: 1, max: 4 }, comp: { min: 2, max: 8, manual: true }, other: null }
+    // `manual: true` means a person typed it, so automatic fills never overwrite it.
+    playerCounts: {
+      type: 'json',
+      columnName: 'player_counts',
+    },
     commentsTotal: {
       type: 'number',
       defaultsTo: 0,
