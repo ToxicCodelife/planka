@@ -195,7 +195,6 @@ module.exports = {
     playerCounts: {
       type: 'json',
       custom: isPlayerCounts,
-      allowNull: true,
     },
     isSubscribed: {
       type: 'boolean',
