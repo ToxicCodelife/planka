@@ -78,7 +78,8 @@ const isPlayerCounts = (value) => {
       return false;
     }
 
-    const isCount = (n) => _.isNull(n) || _.isUndefined(n) || (Number.isInteger(n) && n >= 1 && n <= 999);
+    const isCount = (n) =>
+      _.isNull(n) || _.isUndefined(n) || (Number.isInteger(n) && n >= 1 && n <= 999);
 
     if (!isCount(entry.min) || !isCount(entry.max)) {
       return false;
