@@ -1,0 +1,86 @@
+/*!
+ * Copyright (c) 2024 PLANKA Software GmbH
+ * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
+ */
+ 
+:global(#app) {
+  .wrapper {
+    margin-bottom: 24px;
+  }
+ 
+  .inner {
+    margin: 0 0 0 40px;
+    position: relative;
+  }
+ 
+  .icon {
+    color: #17394d;
+    font-size: 17px;
+    height: 32px;
+    left: -40px;
+    line-height: 32px;
+    margin-right: 0;
+    position: absolute;
+    text-align: center;
+    top: 2px;
+    width: 40px;
+  }
+ 
+  .header {
+    color: #17394d;
+    font-size: 16px;
+    font-weight: bold;
+    line-height: 1.5;
+    padding: 6px 0 0;
+  }
+ 
+  .hint {
+    color: #8c8c8c;
+    font-size: 12px;
+    margin-bottom: 8px;
+  }
+ 
+  .grid {
+    align-items: center;
+    display: grid;
+    gap: 6px 8px;
+    grid-template-columns: 64px 64px 64px;
+  }
+ 
+  .columnTitle {
+    color: #6b808c;
+    font-size: 12px;
+    text-align: center;
+    text-transform: uppercase;
+  }
+ 
+  .rowLabel {
+    color: #17394d;
+    font-weight: bold;
+  }
+ 
+  .manualIcon {
+    color: #8c8c8c;
+    margin-left: 4px;
+  }
+ 
+  .input {
+    background: #fff;
+    border: 1px solid rgba(9, 30, 66, 0.2);
+    border-radius: 3px;
+    padding: 4px 6px;
+    text-align: center;
+    width: 100%;
+ 
+    &:focus {
+      border-color: #298fca;
+      outline: none;
+    }
+ 
+    &:disabled {
+      background: transparent;
+      border-color: transparent;
+    }
+  }
+}
+ 
