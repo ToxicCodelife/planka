@@ -222,6 +222,13 @@ export function* updateFilterModeInCurrentBoard(value) {
   yield put(actions.updateFilterModeInBoard(boardId, value, currentListId));
 }
 
+export function* updatePlayerCategoryInCurrentBoard(value) {
+  const { boardId } = yield select(selectors.selectPath);
+  const currentListId = yield select(selectors.selectCurrentListId);
+
+  yield put(actions.updatePlayerCategoryInBoard(boardId, value, currentListId));
+}
+
 export function* deleteBoard(id) {
   const currentBoard = yield select(selectors.selectCurrentBoard);
 
@@ -269,4 +276,5 @@ export default {
   deleteBoard,
   handleBoardDelete,
   updateFilterModeInCurrentBoard,
+  updatePlayerCategoryInCurrentBoard,
 };
