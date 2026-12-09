@@ -136,6 +136,15 @@ const searchInBoard = (id, value, currentListId) => ({
   },
 });
 
+const updatePlayerCategoryInBoard = (id, value, currentListId) => ({
+  type: ActionTypes.PLAYER_CATEGORY_IN_BOARD_UPDATE,
+  payload: {
+    id,
+    value,
+    currentListId,
+  },
+});
+
 const updateFilterModeInBoard = (id, value, currentListId) => ({
   type: ActionTypes.FILTER_MODE_IN_BOARD_UPDATE,
   payload: {
@@ -185,4 +194,5 @@ export default {
   deleteBoard,
   handleBoardDelete,
   updateFilterModeInBoard,
+  updatePlayerCategoryInBoard,
 };
