@@ -86,6 +86,13 @@ const updateFilterModeInCurrentBoard = (value) => ({
   },
 });
 
+const updatePlayerCategoryInCurrentBoard = (value) => ({
+  type: EntryActionTypes.PLAYER_CATEGORY_IN_CURRENT_BOARD_UPDATE,
+  payload: {
+    value,
+  },
+});
+
 const deleteBoard = (id) => ({
   type: EntryActionTypes.BOARD_DELETE,
   payload: {
@@ -114,4 +121,5 @@ export default {
   deleteBoard,
   handleBoardDelete,
   updateFilterModeInCurrentBoard,
+  updatePlayerCategoryInCurrentBoard,
 };
