@@ -40,6 +40,10 @@ export default function* boardsWatchers() {
     takeEvery(EntryActionTypes.FILTER_MODE_IN_CURRENT_BOARD_UPDATE, ({ payload: { value } }) =>
       services.updateFilterModeInCurrentBoard(value),
     ),
+    takeEvery(
+      EntryActionTypes.PLAYER_CATEGORY_IN_CURRENT_BOARD_UPDATE,
+      ({ payload: { value } }) => services.updatePlayerCategoryInCurrentBoard(value),
+    ),
     takeEvery(EntryActionTypes.BOARD_DELETE, ({ payload: { id } }) => services.deleteBoard(id)),
     takeEvery(EntryActionTypes.BOARD_DELETE_HANDLE, ({ payload: { board } }) =>
       services.handleBoardDelete(board),
