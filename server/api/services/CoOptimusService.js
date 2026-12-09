@@ -177,6 +177,9 @@ async function fetchCoOptimusCoOpInfo(gameUrl, gameNameForLogging) {
 
   const onlineCoop = extractPlayerCountNear($, 'Online Co-Op');
   const extras = extractCoOpExtras($);
+  // Extra detail used only by PlayerCountService; the checks below stay as they were.
+  const localCoop = extractPlayerCountNear($, 'Local Co-Op');
+  const comboCoop = extractPlayerCountNear($, 'Combo Co-Op');
 
   if (!onlineCoop && extras.length === 0) {
     console.warn(
@@ -185,7 +188,7 @@ async function fetchCoOptimusCoOpInfo(gameUrl, gameNameForLogging) {
     return null;
   }
 
-  return { onlineCoop, extras };
+  return { onlineCoop, extras, localCoop, comboCoop };
 }
 
 function buildCoOptimusText(data, gameName) {
