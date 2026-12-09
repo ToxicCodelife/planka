@@ -11,7 +11,7 @@ import matchesIdsByMode from '../utils/filter-cards';
 import { isListKanban } from '../utils/record-helpers';
 import ActionTypes from '../constants/ActionTypes';
 import Config from '../constants/Config';
-import { BoardContexts, BoardViews, FilterModes } from '../constants/Enums';
+import { BoardContexts, BoardViews, FilterModes, PlayerCategoryModes } from '../constants/Enums';
 
 const prepareFetchedBoard = (board) => ({
   ...board,
@@ -20,6 +20,7 @@ const prepareFetchedBoard = (board) => ({
   view: board.defaultView,
   search: '',
   filterMode: FilterModes.ANY,
+  playerCategory: PlayerCategoryModes.OFF,
 });
 
 export default class extends BaseModel {
@@ -40,6 +41,9 @@ export default class extends BaseModel {
     search: attr(),
     filterMode: attr({
       getDefault: () => FilterModes.ANY,
+    }),
+    playerCategory: attr({
+      getDefault: () => PlayerCategoryModes.OFF,
     }),
     isSubscribed: attr({
       getDefault: () => false,
@@ -243,6 +247,12 @@ export default class extends BaseModel {
         });
 
         break;
+      case ActionTypes.PLAYER_CATEGORY_IN_BOARD_UPDATE:
+        Board.withId(payload.id).update({
+          playerCategory: payload.value,
+        });
+
+        break;
       case ActionTypes.BOARD_DELETE:
         Board.withId(payload.id).deleteWithRelated();
 
@@ -388,7 +398,10 @@ export default class extends BaseModel {
 
         const combinedUserIds = [...new Set([...userIds, ...assigneeIds])];
 
-        return matchesIdsByMode(combinedUserIds, filterUserIds, this.filterMode);
+        return matchesIdsByMode(combinedUserIds, filterUserIds, this.filterMode, {
+          playerCounts: cardModel.playerCounts,
+          category: this.playerCategory,
+        });
       });
     }
 
