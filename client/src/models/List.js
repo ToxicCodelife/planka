@@ -99,6 +99,7 @@ export default class extends BaseModel {
       case ActionTypes.USER_FROM_BOARD_FILTER_REMOVE:
       case ActionTypes.IN_BOARD_SEARCH:
       case ActionTypes.FILTER_MODE_IN_BOARD_UPDATE:
+      case ActionTypes.PLAYER_CATEGORY_IN_BOARD_UPDATE:
       case ActionTypes.LABEL_TO_BOARD_FILTER_ADD:
       case ActionTypes.LABEL_FROM_BOARD_FILTER_REMOVE:
         if (payload.currentListId) {
@@ -377,7 +378,10 @@ export default class extends BaseModel {
 
         const combinedUserIds = [...new Set([...userIds, ...assigneeIds])];
 
-        return matchesIdsByMode(combinedUserIds, filterUserIds, this.board.filterMode);
+        return matchesIdsByMode(combinedUserIds, filterUserIds, this.board.filterMode, {
+          playerCounts: cardModel.playerCounts,
+          category: this.board.playerCategory,
+        });
       });
     }
 
