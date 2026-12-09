@@ -20,6 +20,7 @@ import { CardTypeIcons } from '../../../constants/Icons';
 import { ClosableContext } from '../../../contexts';
 import NameField from './NameField';
 import TaskLists from './TaskLists';
+import PlayerCounts from './PlayerCounts';
 import CustomFieldGroups from './CustomFieldGroups';
 import Communication from './Communication';
 import CreationDetailsStep from './CreationDetailsStep';
@@ -529,6 +530,7 @@ const ProjectContent = React.memo(() => {
               </div>
             </div>
           )}
+          <PlayerCounts />
           <CustomFieldGroups />
           <TaskLists />
           {attachmentIds.length > 0 && (
