@@ -16,7 +16,12 @@ import { Input } from '../../../lib/custom-ui';
 import selectors from '../../../selectors';
 import entryActions from '../../../entry-actions';
 import { useNestedRef } from '../../../hooks';
-import { FilterModes, ListSortFieldNames, SortOrders } from '../../../constants/Enums';
+import {
+  FilterModes,
+  ListSortFieldNames,
+  PlayerCategoryModes,
+  SortOrders,
+} from '../../../constants/Enums';
 import UserAvatar from '../../users/UserAvatar';
 import BoardMembershipsStep from '../../board-memberships/BoardMembershipsStep';
 import LabelChip from '../../labels/LabelChip';
@@ -31,6 +36,26 @@ const FILTER_MODE_ICON = {
   [FilterModes.AND]: 'add circle',
   [FilterModes.ONLY]: 'dot circle outline',
 };
+
+const PLAYER_CATEGORY_ORDER = [
+  PlayerCategoryModes.OFF,
+  PlayerCategoryModes.ANY,
+  PlayerCategoryModes.STORY,
+  PlayerCategoryModes.COMP,
+  PlayerCategoryModes.OTHER,
+];
+
+const PLAYER_CATEGORY_LABEL = {
+  [PlayerCategoryModes.OFF]: 'OFF',
+  [PlayerCategoryModes.ANY]: 'ANY',
+  [PlayerCategoryModes.STORY]: 'STORY',
+  [PlayerCategoryModes.COMP]: 'COMP',
+  [PlayerCategoryModes.OTHER]: 'OTHER',
+};
+
+const PLAYER_CATEGORY_TITLE =
+  'Player count: in Only mode, also show games whose player limit equals the number of ' +
+  'selected members';
 
 const SortModes = {
   ALPHABETICAL: 'alphabetical',
@@ -149,6 +174,13 @@ const Filters = React.memo(() => {
     dispatch(entryActions.updateFilterModeInCurrentBoard(nextMode));
   }, [board.filterMode, dispatch]);
 
+  const handlePlayerCategoryClick = useCallback(() => {
+    const currentIndex = PLAYER_CATEGORY_ORDER.indexOf(board.playerCategory);
+    const nextCategory = PLAYER_CATEGORY_ORDER[(currentIndex + 1) % PLAYER_CATEGORY_ORDER.length];
+
+    dispatch(entryActions.updatePlayerCategoryInCurrentBoard(nextCategory));
+  }, [board.playerCategory, dispatch]);
+
   const handleSortAllListsClick = useCallback(() => {
     const { sortOptions, nextMode } = SORT_MODE_CONFIG[sortMode];
 
@@ -256,6 +288,19 @@ const Filters = React.memo(() => {
             {t(`common.filterMode${board.filterMode}`, {
               defaultValue: board.filterMode.toUpperCase(),
             })}
+          </span>
+        </button>
+      </span>
+      <span className={styles.filter}>
+        <button
+          type="button"
+          className={styles.filterButton}
+          title={PLAYER_CATEGORY_TITLE}
+          onClick={handlePlayerCategoryClick}
+        >
+          <Icon fitted name="users" className={styles.filterLabelIcon} />
+          <span className={styles.filterTitle}>
+            {PLAYER_CATEGORY_LABEL[board.playerCategory || PlayerCategoryModes.OFF]}
           </span>
         </button>
       </span>
