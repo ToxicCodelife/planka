@@ -101,8 +101,30 @@ async function run() {
 
   const stats = { filled: 0, unchanged: 0, nothingFound: 0, igdbMismatch: 0, errors: 0 };
 
+  // Names are looked up without a trailing "(copy)" (left by duplicating a card) and with
+  // plain apostrophes.
+  const lookupNameOf = (card) =>
+    card.name
+      .replace(/\s*\(copy\)\s*$/i, '')
+      .replace(/[\u2018\u2019]/g, "'")
+      .trim();
+
+  // Exact title, or IGDB's title with a ": Subtitle" on the end ("LEGO Batman 2: DC Super
+  // Heroes" for a card called "LEGO Batman 2"). Anything looser could be a different game.
+  const sameTitle = (igdbName, cardName) => {
+    const wanted = GameTitleService.normalizeKey(cardName);
+
+    if (GameTitleService.normalizeKey(igdbName) === wanted) {
+      return 'exact';
+    }
+
+    const lead = igdbName.split(/\s*[:\u2013\u2014]\s+|\s+-\s+/)[0];
+    return GameTitleService.normalizeKey(lead) === wanted ? 'subtitle' : null;
+  };
+
   const processCard = async (card, label) => {
     const existing = card.playerCounts || null;
+    const lookupName = lookupNameOf(card);
 
     // Skip the lookups entirely when there is nothing left that we could fill.
     const canFill = PlayerCountService.CATEGORIES.some((key) => {
@@ -121,14 +143,15 @@ async function run() {
 
     // --- IGDB -------------------------------------------------------------
     let igdbFound = {};
-    const game = await IgdbService.searchIgdbGame(card.name, clientId, token);
+    const game = await IgdbService.searchIgdbGame(lookupName, clientId, token);
     await sleep(DELAY_MS);
 
-    const isExactTitle =
-      !!game &&
-      GameTitleService.normalizeKey(game.name) === GameTitleService.normalizeKey(card.name);
+    const titleMatch = game ? sameTitle(game.name, lookupName) : null;
 
-    if (isExactTitle) {
+    if (titleMatch) {
+      if (titleMatch === 'subtitle') {
+        console.log(`${label} -> using IGDB's "${game.name}" (same game, longer title)`);
+      }
       const rows = await PlayerCountService.fetchIgdbRows(game.id, clientId, token);
       igdbFound = PlayerCountService.computeFromIgdb(rows);
       await sleep(DELAY_MS);
@@ -141,9 +164,9 @@ async function run() {
     // --- Co-Optimus (only if IGDB gave no co-op category) -------------------
     let coOptimusFound = {};
     if (!NO_COOP && !igdbFound.story && !igdbFound.other) {
-      const entry = await CoOptimusIndex.findGameEntry(card.name);
+      const entry = await CoOptimusIndex.findGameEntry(lookupName);
       if (entry) {
-        const info = await CoOptimusService.fetchCoOptimusCoOpInfo(entry.url, card.name);
+        const info = await CoOptimusService.fetchCoOptimusCoOpInfo(entry.url, lookupName);
         coOptimusFound = PlayerCountService.computeFromCoOptimus(info);
       }
     }
