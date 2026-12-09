@@ -97,6 +97,14 @@ export const FilterModes = {
   ONLY: 'only',
 };
 
+export const PlayerCategoryModes = {
+  OFF: 'off',
+  ANY: 'any',
+  STORY: 'story',
+  COMP: 'comp',
+  OTHER: 'other',
+};
+
 export const CardTypes = {
   PROJECT: 'project',
   STORY: 'story',
