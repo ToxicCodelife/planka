@@ -17,6 +17,7 @@ import { BoardMembershipRoles, BoardViews } from '../../../constants/Enums';
 import TaskList from './TaskList';
 import DueDateChip from '../DueDateChip';
 import StopwatchChip from '../StopwatchChip';
+import { formatPlayerCounts } from '../../../utils/player-counts';
 import MembershipStatusChip from '../MembershipStatusChip';
 import TimeAgo from '../../common/TimeAgo';
 import UserAvatar from '../../users/UserAvatar';
@@ -116,7 +117,10 @@ const ProjectContent = React.memo(({ cardId }) => {
     [cardId, card.stopwatch, dispatch],
   );
 
+  const playerCountsText = formatPlayerCounts(card.playerCounts);
+
   const hasInformation =
+    playerCountsText ||
     card.description ||
     card.dueDate ||
     card.stopwatch ||
@@ -218,6 +222,14 @@ const ProjectContent = React.memo(({ cardId }) => {
                 size="tiny"
                 onClick={canEditStopwatch ? handleToggleStopwatchClick : undefined}
               />
+            </span>
+          )}
+          {playerCountsText && (
+            <span className={classNames(styles.attachment, styles.attachmentLeft)}>
+              <span className={styles.attachmentContent}>
+                <Icon name="users" />
+                {playerCountsText}
+              </span>
             </span>
           )}
           {listName && (
